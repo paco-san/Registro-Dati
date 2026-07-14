@@ -49,13 +49,18 @@
   }
   nav{
     display:flex;
-    justify-content:center;
     background:#fff;
     border-bottom:1px solid var(--line);
     position:sticky;
     top:0;
     z-index:10;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;
+    scrollbar-width:none;
+    -ms-overflow-style:none;
   }
+  nav::-webkit-scrollbar{ display:none; }
   nav button{
     font-family:'Josefin Sans', sans-serif;
     font-size:.85rem;
@@ -67,6 +72,13 @@
     cursor:pointer;
     color:#8a7d6f;
     border-bottom:3px solid transparent;
+    flex:0 0 auto;
+    white-space:nowrap;
+    scroll-snap-align:start;
+  }
+  nav button.tab-esci{
+    color:#a0917f;
+    margin-left:4px;
   }
   nav button.active{
     color:var(--orange-deep);
@@ -186,6 +198,7 @@
     text-align:right;
     padding:7px 6px;
     border-bottom:1px solid var(--line);
+    white-space:nowrap;
   }
   th:first-child, td:first-child{ text-align:left; }
   thead th{
@@ -218,6 +231,7 @@
     font-weight:700;
     color:var(--orange-deep);
     display:block;
+    white-space:nowrap;
   }
   .totali .box .lab{
     font-family:'Josefin Sans', sans-serif;
@@ -267,7 +281,7 @@
     <button class="tab-btn" data-tab="tabella">Tabella</button>
     <button class="tab-btn" data-tab="mensile">Mensile</button>
     <button class="tab-btn" data-tab="annuale">Annuale</button>
-    <button class="tab-btn" onclick="logout()" style="margin-left:auto;color:#a0917f;">Esci</button>
+    <button class="tab-esci" onclick="logout()">Esci</button>
   </nav>
 
   <main>
@@ -420,6 +434,10 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const MESI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
 
+function euro(val){
+  return `€\u00A0${Math.round(Number(val)||0)}`;
+}
+
 // ---------- Login (Supabase Auth) ----------
 async function tryLogin(){
   const email = document.getElementById('email').value.trim();
@@ -463,6 +481,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     btn.classList.add('active');
     document.querySelectorAll('main section').forEach(s=>s.style.display='none');
     document.getElementById('tab-'+btn.dataset.tab).style.display='block';
+    btn.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
   });
 });
 
@@ -606,7 +625,7 @@ async function caricaMensile(){
       tot.dolci += Number(r.dolci||0);
       tot.cucina += Number(r.cucina||0);
       tot.giorniAperti++;
-      tr.innerHTML = `<td>${giorno}</td><td>€ ${Number(r.incasso||0).toFixed(2)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
+      tr.innerHTML = `<td>${giorno}</td><td>${euro(r.incasso)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
     } else {
       tr.classList.add('fila-giorno','chiuso');
       const lab = r.stato==='ferie' ? 'Ferie' : 'Chiuso';
@@ -623,8 +642,8 @@ async function caricaMensile(){
 function boxesTotali(t){
   const media = t.giorniAperti ? (t.incasso/t.giorniAperti) : 0;
   return `
-    <div class="box"><span class="val">€ ${t.incasso.toFixed(2)}</span><span class="lab">Incasso totale</span></div>
-    <div class="box"><span class="val">€ ${media.toFixed(2)}</span><span class="lab">Media / gg aperto</span></div>
+    <div class="box"><span class="val">${euro(t.incasso)}</span><span class="lab">Incasso totale</span></div>
+    <div class="box"><span class="val">${euro(media)}</span><span class="lab">Media / gg aperto</span></div>
     <div class="box"><span class="val">${t.pizze}</span><span class="lab">Pizze</span></div>
     <div class="box"><span class="val">${t.coperti}</span><span class="lab">Coperti</span></div>
     <div class="box"><span class="val">${t.dolci}</span><span class="lab">Dolci</span></div>
@@ -659,7 +678,7 @@ async function caricaAnnuale(){
 
   perMese.forEach((m,i)=>{
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${MESI[i]}</td><td>€ ${m.incasso.toFixed(2)}</td><td>${m.pizze}</td><td>${m.coperti}</td><td>${m.dolci}</td><td>${m.cucina}</td><td>${m.giorniAperti}</td>`;
+    tr.innerHTML = `<td>${MESI[i]}</td><td>${euro(m.incasso)}</td><td>${m.pizze}</td><td>${m.coperti}</td><td>${m.dolci}</td><td>${m.cucina}</td><td>${m.giorniAperti}</td>`;
     tbody.appendChild(tr);
     totAnno.incasso += m.incasso;
     totAnno.pizze += m.pizze;
@@ -670,7 +689,7 @@ async function caricaAnnuale(){
   });
 
   document.getElementById('annualeFooter').innerHTML =
-    `<td>Totale</td><td>€ ${totAnno.incasso.toFixed(2)}</td><td>${totAnno.pizze}</td><td>${totAnno.coperti}</td><td>${totAnno.dolci}</td><td>${totAnno.cucina}</td><td>${totAnno.giorniAperti}</td>`;
+    `<td>Totale</td><td>${euro(totAnno.incasso)}</td><td>${totAnno.pizze}</td><td>${totAnno.coperti}</td><td>${totAnno.dolci}</td><td>${totAnno.cucina}</td><td>${totAnno.giorniAperti}</td>`;
 
   document.getElementById('annualeTitolo').textContent = `Anno ${anno}`;
   document.getElementById('annualeTotali').innerHTML = boxesTotali(totAnno);
@@ -719,7 +738,7 @@ async function caricaTabella(){
       tot.dolci += Number(r.dolci||0);
       tot.cucina += Number(r.cucina||0);
       tot.giorniAperti++;
-      tr.innerHTML = `<td>${dataFmt}</td><td>Aperto</td><td>€ ${Number(r.incasso||0).toFixed(2)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
+      tr.innerHTML = `<td>${dataFmt}</td><td>Aperto</td><td>${euro(r.incasso)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
     } else {
       if(r.stato==='ferie') giorniFerie++; else giorniChiusi++;
       tr.classList.add('fila-giorno','chiuso');
@@ -730,7 +749,7 @@ async function caricaTabella(){
   });
 
   document.getElementById('tabellaFooter').innerHTML =
-    `<td>Totale</td><td>${tot.giorniAperti} aperti</td><td>€ ${tot.incasso.toFixed(2)}</td><td>${tot.pizze}</td><td>${tot.coperti}</td><td>${tot.dolci}</td><td>${tot.cucina}</td>`;
+    `<td>Totale</td><td>${tot.giorniAperti} aperti</td><td>${euro(tot.incasso)}</td><td>${tot.pizze}</td><td>${tot.coperti}</td><td>${tot.dolci}</td><td>${tot.cucina}</td>`;
 
   document.getElementById('tabellaTitolo').textContent = `${formattaData(da)} — ${formattaData(a)}`;
   document.getElementById('tabellaTotali').innerHTML = boxesTotali(tot) +
