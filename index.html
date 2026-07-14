@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>La Deliziosa — Registro Giornaliero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Josefin+Sans:wght@400;500;600&family=Lora:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#FBF7F0;
+    --charcoal:#2B2320;
+    --orange:#C1541F;
+    --orange-deep:#8E3A15;
+    --orange-soft:#F1D9C4;
+    --line:#E4D6C6;
+    --ok:#4C6B3A;
+    --danger:#A33227;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--cream);
+    color:var(--charcoal);
+    font-family:'Lora', serif;
+    font-size:15px;
+    line-height:1.5;
+  }
+  header{
+    background:var(--charcoal);
+    color:var(--cream);
+    padding:22px 20px 18px;
+    text-align:center;
+  }
+  header h1{
+    font-family:'Playfair Display', serif;
+    font-weight:700;
+    font-size:1.5rem;
+    margin:0;
+    letter-spacing:.3px;
+  }
+  header p{
+    font-family:'Josefin Sans', sans-serif;
+    text-transform:uppercase;
+    letter-spacing:2px;
+    font-size:.7rem;
+    color:var(--orange-soft);
+    margin:6px 0 0;
+  }
+  nav{
+    display:flex;
+    justify-content:center;
+    background:#fff;
+    border-bottom:1px solid var(--line);
+    position:sticky;
+    top:0;
+    z-index:10;
+  }
+  nav button{
+    font-family:'Josefin Sans', sans-serif;
+    font-size:.85rem;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+    background:none;
+    border:none;
+    padding:14px 18px;
+    cursor:pointer;
+    color:#8a7d6f;
+    border-bottom:3px solid transparent;
+  }
+  nav button.active{
+    color:var(--orange-deep);
+    border-bottom-color:var(--orange);
+    font-weight:600;
+  }
+  main{
+    max-width:640px;
+    margin:0 auto;
+    padding:20px 16px 60px;
+  }
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:20px;
+    margin-bottom:18px;
+  }
+  .card h2{
+    font-family:'Playfair Display', serif;
+    font-size:1.1rem;
+    margin:0 0 14px;
+    color:var(--orange-deep);
+  }
+  label{
+    display:block;
+    font-family:'Josefin Sans', sans-serif;
+    font-size:.72rem;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:#8a7d6f;
+    margin-bottom:5px;
+  }
+  input, select{
+    width:100%;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    font-family:'Lora', serif;
+    font-size:1rem;
+    background:#FEFCFA;
+    color:var(--charcoal);
+    margin-bottom:14px;
+  }
+  input:focus, select:focus, button:focus-visible{
+    outline:2px solid var(--orange);
+    outline-offset:1px;
+  }
+  .grid2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0 14px;
+  }
+  .btn{
+    width:100%;
+    padding:13px;
+    border:none;
+    border-radius:6px;
+    background:var(--orange);
+    color:#fff;
+    font-family:'Josefin Sans', sans-serif;
+    font-weight:600;
+    letter-spacing:.5px;
+    font-size:.95rem;
+    cursor:pointer;
+    text-transform:uppercase;
+  }
+  .btn:hover{ background:var(--orange-deep); }
+  .btn:disabled{ background:#c9bda9; cursor:not-allowed; }
+  .btn-secondary{
+    background:none;
+    border:1px solid var(--line);
+    color:var(--charcoal);
+  }
+  .btn-secondary:hover{ background:var(--orange-soft); }
+  .status-msg{
+    font-family:'Josefin Sans', sans-serif;
+    font-size:.85rem;
+    padding:10px 12px;
+    border-radius:6px;
+    margin-bottom:14px;
+    display:none;
+  }
+  .status-msg.ok{ background:#E9F0E3; color:var(--ok); display:block; }
+  .status-msg.err{ background:#F5E2DE; color:var(--danger); display:block; }
+  .stato-toggle{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .stato-toggle label{
+    flex:1;
+    text-align:center;
+    padding:10px 4px;
+    border:1px solid var(--line);
+    border-radius:6px;
+    cursor:pointer;
+    margin:0;
+    text-transform:none;
+    letter-spacing:0;
+    font-size:.85rem;
+    color:var(--charcoal);
+  }
+  .stato-toggle input{ display:none; width:auto; margin:0; }
+  .stato-toggle input:checked + span{ font-weight:600; }
+  .stato-toggle label.sel{
+    background:var(--orange-soft);
+    border-color:var(--orange);
+    color:var(--orange-deep);
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:.88rem;
+  }
+  th, td{
+    text-align:right;
+    padding:7px 6px;
+    border-bottom:1px solid var(--line);
+  }
+  th:first-child, td:first-child{ text-align:left; }
+  thead th{
+    font-family:'Josefin Sans', sans-serif;
+    text-transform:uppercase;
+    font-size:.68rem;
+    letter-spacing:.5px;
+    color:#8a7d6f;
+  }
+  tfoot td{
+    font-weight:700;
+    border-top:2px solid var(--charcoal);
+    border-bottom:none;
+  }
+  .totali{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .totali .box{
+    background:var(--orange-soft);
+    border-radius:8px;
+    padding:12px;
+    text-align:center;
+  }
+  .totali .box .val{
+    font-family:'Playfair Display', serif;
+    font-size:1.3rem;
+    font-weight:700;
+    color:var(--orange-deep);
+    display:block;
+  }
+  .totali .box .lab{
+    font-family:'Josefin Sans', sans-serif;
+    font-size:.68rem;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+    color:#8a7d6f;
+  }
+  #lockScreen{
+    max-width:340px;
+    margin:60px auto;
+    text-align:center;
+  }
+  #lockScreen .card{ text-align:left; }
+  .hint{
+    font-family:'Josefin Sans', sans-serif;
+    font-size:.75rem;
+    color:#a0917f;
+    margin-top:-8px;
+    margin-bottom:14px;
+  }
+  .fila-giorno.chiuso{ opacity:.55; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>La Deliziosa</h1>
+  <p>Registro Giornaliero</p>
+</header>
+
+<div id="lockScreen">
+  <div class="card">
+    <h2>Accesso</h2>
+    <div id="lockMsg" class="status-msg err"></div>
+    <label for="email">Email</label>
+    <input type="email" id="email" placeholder="tuo@indirizzo.it" autocomplete="username">
+    <label for="pwd">Password</label>
+    <input type="password" id="pwd" placeholder="••••••••" autocomplete="current-password">
+    <button class="btn" onclick="tryLogin()">Entra</button>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+  <nav>
+    <button class="tab-btn active" data-tab="inserisci">Inserisci</button>
+    <button class="tab-btn" data-tab="mensile">Mensile</button>
+    <button class="tab-btn" data-tab="annuale">Annuale</button>
+    <button class="tab-btn" onclick="logout()" style="margin-left:auto;color:#a0917f;">Esci</button>
+  </nav>
+
+  <main>
+
+    <!-- INSERIMENTO -->
+    <section id="tab-inserisci">
+      <div class="card">
+        <h2>Giornata</h2>
+        <div id="insMsg" class="status-msg"></div>
+
+        <label for="data">Data</label>
+        <input type="date" id="data" onchange="caricaGiorno()">
+
+        <label>Stato</label>
+        <div class="stato-toggle" id="statoToggle">
+          <label class="sel" data-val="aperto"><input type="radio" name="stato" value="aperto" checked><span>Aperto</span></label>
+          <label data-val="chiuso"><input type="radio" name="stato" value="chiuso"><span>Chiuso</span></label>
+          <label data-val="ferie"><input type="radio" name="stato" value="ferie"><span>Ferie</span></label>
+        </div>
+
+        <div id="campiNumerici">
+          <label for="incasso">Incasso (€)</label>
+          <input type="number" step="0.01" id="incasso" placeholder="0.00">
+
+          <div class="grid2">
+            <div>
+              <label for="pizze">Pizze</label>
+              <input type="number" id="pizze" placeholder="0">
+            </div>
+            <div>
+              <label for="coperti">Coperti</label>
+              <input type="number" id="coperti" placeholder="0">
+            </div>
+          </div>
+          <div class="grid2">
+            <div>
+              <label for="dolci">Dolci</label>
+              <input type="number" id="dolci" placeholder="0">
+            </div>
+            <div>
+              <label for="cucina">Cucina</label>
+              <input type="number" id="cucina" placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <label for="note">Note (opzionale)</label>
+        <input type="text" id="note" placeholder="">
+
+        <button class="btn" onclick="salvaGiorno()">Salva giornata</button>
+      </div>
+    </section>
+
+    <!-- MENSILE -->
+    <section id="tab-mensile" style="display:none;">
+      <div class="card">
+        <h2>Resoconto mensile</h2>
+        <div class="grid2">
+          <div>
+            <label for="meseSel">Mese</label>
+            <select id="meseSel"></select>
+          </div>
+          <div>
+            <label for="annoMeseSel">Anno</label>
+            <select id="annoMeseSel"></select>
+          </div>
+        </div>
+        <button class="btn btn-secondary" onclick="caricaMensile()">Aggiorna resoconto</button>
+      </div>
+
+      <div class="card" id="mensileRisultato" style="display:none;">
+        <h2 id="mensileTitolo"></h2>
+        <div class="totali" id="mensileTotali"></div>
+        <table>
+          <thead><tr><th>Giorno</th><th>Incasso</th><th>Pizze</th><th>Coperti</th><th>Dolci</th><th>Cucina</th></tr></thead>
+          <tbody id="mensileTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ANNUALE -->
+    <section id="tab-annuale" style="display:none;">
+      <div class="card">
+        <h2>Resoconto annuale</h2>
+        <label for="annoSel">Anno</label>
+        <select id="annoSel"></select>
+        <button class="btn btn-secondary" onclick="caricaAnnuale()">Aggiorna resoconto</button>
+      </div>
+
+      <div class="card" id="annualeRisultato" style="display:none;">
+        <h2 id="annualeTitolo"></h2>
+        <div class="totali" id="annualeTotali"></div>
+        <table>
+          <thead><tr><th>Mese</th><th>Incasso</th><th>Pizze</th><th>Coperti</th><th>Dolci</th><th>Cucina</th><th>Gg. aperti</th></tr></thead>
+          <tbody id="annualeTbody"></tbody>
+          <tfoot><tr id="annualeFooter"></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ============================================================
+// CONFIGURAZIONE — sostituisci con i tuoi valori del progetto
+// ============================================================
+const SUPABASE_URL = "https://cnvqltudccvzckmbqdkn.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNudnFsdHVkY2N2emNrbWJxZGtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM5NzY0NzcsImV4cCI6MjA5OTU1MjQ3N30.ezmrOLBOY0eF63CHPOTDWaNfdyFv9L34VyLw0GRmwgw";
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const MESI = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+
+// ---------- Login (Supabase Auth) ----------
+async function tryLogin(){
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('pwd').value;
+  const m = document.getElementById('lockMsg');
+  m.style.display = 'none';
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if(error){
+    m.textContent = "Accesso negato: email o password errati.";
+    m.style.display = 'block';
+    return;
+  }
+  mostraApp();
+}
+
+async function logout(){
+  await sb.auth.signOut();
+  document.getElementById('app').style.display='none';
+  document.getElementById('lockScreen').style.display='block';
+  document.getElementById('pwd').value='';
+}
+
+function mostraApp(){
+  document.getElementById('lockScreen').style.display='none';
+  document.getElementById('app').style.display='block';
+  initApp();
+}
+
+// Alla prima apertura, controlla se esiste già una sessione valida
+// (Supabase la mantiene salvata automaticamente tra le visite).
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if(session){ mostraApp(); }
+})();
+
+// ---------- Tabs ----------
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+    document.getElementById('tab-'+btn.dataset.tab).style.display='block';
+  });
+});
+
+// ---------- Stato toggle ----------
+document.querySelectorAll('#statoToggle label').forEach(lab=>{
+  lab.addEventListener('click', ()=>{
+    document.querySelectorAll('#statoToggle label').forEach(l=>l.classList.remove('sel'));
+    lab.classList.add('sel');
+    const chiuso = lab.dataset.val !== 'aperto';
+    document.getElementById('campiNumerici').style.opacity = chiuso ? '0.4' : '1';
+    document.querySelectorAll('#campiNumerici input').forEach(i=>i.disabled = chiuso);
+  });
+});
+
+function statoAttuale(){
+  return document.querySelector('#statoToggle input:checked').value;
+}
+function setStato(val){
+  document.querySelectorAll('#statoToggle label').forEach(l=>{
+    const on = l.dataset.val === val;
+    l.classList.toggle('sel', on);
+    l.querySelector('input').checked = on;
+  });
+  const chiuso = val !== 'aperto';
+  document.getElementById('campiNumerici').style.opacity = chiuso ? '0.4' : '1';
+  document.querySelectorAll('#campiNumerici input').forEach(i=>i.disabled = chiuso);
+}
+
+// ---------- Init ----------
+function initApp(){
+  const oggi = new Date().toISOString().slice(0,10);
+  document.getElementById('data').value = oggi;
+
+  const meseSel = document.getElementById('meseSel');
+  MESI.forEach((m,i)=>{
+    const o = document.createElement('option');
+    o.value = i+1; o.textContent = m;
+    meseSel.appendChild(o);
+  });
+  meseSel.value = new Date().getMonth()+1;
+
+  const annoOra = new Date().getFullYear();
+  [document.getElementById('annoMeseSel'), document.getElementById('annoSel')].forEach(sel=>{
+    for(let y=annoOra; y>=2014; y--){
+      const o = document.createElement('option');
+      o.value=y; o.textContent=y;
+      sel.appendChild(o);
+    }
+  });
+
+  caricaGiorno();
+}
+
+// ---------- Carica giorno esistente ----------
+async function caricaGiorno(){
+  const data = document.getElementById('data').value;
+  if(!data) return;
+  const { data: rows, error } = await sb.from('giornate').select('*').eq('data', data).maybeSingle();
+  const msg = document.getElementById('insMsg');
+  msg.style.display='none';
+
+  if(error){ mostraMsg('insMsg', 'Errore caricamento: '+error.message, 'err'); return; }
+
+  if(rows){
+    setStato(rows.stato || 'aperto');
+    document.getElementById('incasso').value = rows.incasso ?? '';
+    document.getElementById('pizze').value = rows.pizze ?? '';
+    document.getElementById('coperti').value = rows.coperti ?? '';
+    document.getElementById('dolci').value = rows.dolci ?? '';
+    document.getElementById('cucina').value = rows.cucina ?? '';
+    document.getElementById('note').value = rows.note ?? '';
+    mostraMsg('insMsg', 'Giornata già registrata — puoi modificarla.', 'ok');
+  } else {
+    setStato('aperto');
+    ['incasso','pizze','coperti','dolci','cucina','note'].forEach(id=>document.getElementById(id).value='');
+  }
+}
+
+function mostraMsg(id, testo, tipo){
+  const el = document.getElementById(id);
+  el.textContent = testo;
+  el.className = 'status-msg '+tipo;
+  el.style.display='block';
+}
+
+// ---------- Salva ----------
+async function salvaGiorno(){
+  const data = document.getElementById('data').value;
+  if(!data){ mostraMsg('insMsg','Seleziona una data.','err'); return; }
+  const stato = statoAttuale();
+
+  const payload = {
+    data,
+    stato,
+    incasso: stato==='aperto' ? numOrNull('incasso') : null,
+    pizze: stato==='aperto' ? intOrNull('pizze') : null,
+    coperti: stato==='aperto' ? intOrNull('coperti') : null,
+    dolci: stato==='aperto' ? intOrNull('dolci') : null,
+    cucina: stato==='aperto' ? intOrNull('cucina') : null,
+    note: document.getElementById('note').value || null
+  };
+
+  const { error } = await sb.from('giornate').upsert(payload, { onConflict: 'data' });
+  if(error){ mostraMsg('insMsg', 'Errore salvataggio: '+error.message, 'err'); }
+  else { mostraMsg('insMsg', 'Giornata salvata correttamente.', 'ok'); }
+}
+
+function numOrNull(id){
+  const v = document.getElementById(id).value;
+  return v==='' ? null : parseFloat(v);
+}
+function intOrNull(id){
+  const v = document.getElementById(id).value;
+  return v==='' ? null : parseInt(v,10);
+}
+
+// ---------- Resoconto mensile ----------
+async function caricaMensile(){
+  const mese = parseInt(document.getElementById('meseSel').value,10);
+  const anno = parseInt(document.getElementById('annoMeseSel').value,10);
+  const inizio = `${anno}-${String(mese).padStart(2,'0')}-01`;
+  const fineDate = new Date(anno, mese, 0).getDate();
+  const fine = `${anno}-${String(mese).padStart(2,'0')}-${String(fineDate).padStart(2,'0')}`;
+
+  const { data: rows, error } = await sb.from('giornate').select('*').gte('data', inizio).lte('data', fine).order('data');
+  if(error){ alert('Errore: '+error.message); return; }
+
+  let tot = {incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0};
+  const tbody = document.getElementById('mensileTbody');
+  tbody.innerHTML = '';
+
+  rows.forEach(r=>{
+    const tr = document.createElement('tr');
+    const giorno = parseInt(r.data.slice(8,10),10);
+    if(r.stato === 'aperto'){
+      tot.incasso += Number(r.incasso||0);
+      tot.pizze += Number(r.pizze||0);
+      tot.coperti += Number(r.coperti||0);
+      tot.dolci += Number(r.dolci||0);
+      tot.cucina += Number(r.cucina||0);
+      tot.giorniAperti++;
+      tr.innerHTML = `<td>${giorno}</td><td>€ ${Number(r.incasso||0).toFixed(2)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
+    } else {
+      tr.classList.add('fila-giorno','chiuso');
+      const lab = r.stato==='ferie' ? 'Ferie' : 'Chiuso';
+      tr.innerHTML = `<td>${giorno}</td><td colspan="5">${lab}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('mensileTitolo').textContent = `${MESI[mese-1]} ${anno}`;
+  document.getElementById('mensileTotali').innerHTML = boxesTotali(tot);
+  document.getElementById('mensileRisultato').style.display='block';
+}
+
+function boxesTotali(t){
+  const media = t.giorniAperti ? (t.incasso/t.giorniAperti) : 0;
+  return `
+    <div class="box"><span class="val">€ ${t.incasso.toFixed(2)}</span><span class="lab">Incasso totale</span></div>
+    <div class="box"><span class="val">€ ${media.toFixed(2)}</span><span class="lab">Media / gg aperto</span></div>
+    <div class="box"><span class="val">${t.pizze}</span><span class="lab">Pizze</span></div>
+    <div class="box"><span class="val">${t.coperti}</span><span class="lab">Coperti</span></div>
+    <div class="box"><span class="val">${t.dolci}</span><span class="lab">Dolci</span></div>
+    <div class="box"><span class="val">${t.cucina}</span><span class="lab">Cucina</span></div>
+  `;
+}
+
+// ---------- Resoconto annuale ----------
+async function caricaAnnuale(){
+  const anno = parseInt(document.getElementById('annoSel').value,10);
+  const inizio = `${anno}-01-01`;
+  const fine = `${anno}-12-31`;
+
+  const { data: rows, error } = await sb.from('giornate').select('*').gte('data', inizio).lte('data', fine).order('data');
+  if(error){ alert('Errore: '+error.message); return; }
+
+  const perMese = Array.from({length:12}, ()=>({incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0}));
+  rows.forEach(r=>{
+    if(r.stato !== 'aperto') return;
+    const m = parseInt(r.data.slice(5,7),10)-1;
+    perMese[m].incasso += Number(r.incasso||0);
+    perMese[m].pizze += Number(r.pizze||0);
+    perMese[m].coperti += Number(r.coperti||0);
+    perMese[m].dolci += Number(r.dolci||0);
+    perMese[m].cucina += Number(r.cucina||0);
+    perMese[m].giorniAperti++;
+  });
+
+  const tbody = document.getElementById('annualeTbody');
+  tbody.innerHTML = '';
+  let totAnno = {incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0};
+
+  perMese.forEach((m,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${MESI[i]}</td><td>€ ${m.incasso.toFixed(2)}</td><td>${m.pizze}</td><td>${m.coperti}</td><td>${m.dolci}</td><td>${m.cucina}</td><td>${m.giorniAperti}</td>`;
+    tbody.appendChild(tr);
+    totAnno.incasso += m.incasso;
+    totAnno.pizze += m.pizze;
+    totAnno.coperti += m.coperti;
+    totAnno.dolci += m.dolci;
+    totAnno.cucina += m.cucina;
+    totAnno.giorniAperti += m.giorniAperti;
+  });
+
+  document.getElementById('annualeFooter').innerHTML =
+    `<td>Totale</td><td>€ ${totAnno.incasso.toFixed(2)}</td><td>${totAnno.pizze}</td><td>${totAnno.coperti}</td><td>${totAnno.dolci}</td><td>${totAnno.cucina}</td><td>${totAnno.giorniAperti}</td>`;
+
+  document.getElementById('annualeTitolo').textContent = `Anno ${anno}`;
+  document.getElementById('annualeTotali').innerHTML = boxesTotali(totAnno);
+  document.getElementById('annualeRisultato').style.display='block';
+}
+</script>
+</body>
+</html>
