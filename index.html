@@ -264,6 +264,7 @@
 <div id="app" style="display:none;">
   <nav>
     <button class="tab-btn active" data-tab="inserisci">Inserisci</button>
+    <button class="tab-btn" data-tab="tabella">Tabella</button>
     <button class="tab-btn" data-tab="mensile">Mensile</button>
     <button class="tab-btn" data-tab="annuale">Annuale</button>
     <button class="tab-btn" onclick="logout()" style="margin-left:auto;color:#a0917f;">Esci</button>
@@ -317,6 +318,43 @@
         <input type="text" id="note" placeholder="">
 
         <button class="btn" onclick="salvaGiorno()">Salva giornata</button>
+      </div>
+    </section>
+
+    <!-- TABELLA / REPORT PERSONALIZZATO -->
+    <section id="tab-tabella" style="display:none;">
+      <div class="card">
+        <h2>Tabella dati</h2>
+        <div class="grid2">
+          <div>
+            <label for="tabDataDa">Dal</label>
+            <input type="date" id="tabDataDa">
+          </div>
+          <div>
+            <label for="tabDataA">Al</label>
+            <input type="date" id="tabDataA">
+          </div>
+        </div>
+        <div class="grid2" style="margin-bottom:14px;">
+          <button class="btn btn-secondary" type="button" onclick="presetPeriodo('mese')">Mese corrente</button>
+          <button class="btn btn-secondary" type="button" onclick="presetPeriodo('anno')">Anno corrente</button>
+        </div>
+        <button class="btn" onclick="caricaTabella()">Genera</button>
+      </div>
+
+      <div class="card" id="tabellaRisultato" style="display:none;">
+        <h2 id="tabellaTitolo"></h2>
+        <div class="totali" id="tabellaTotali"></div>
+        <div class="grid2" style="margin-bottom:0;">
+          <button class="btn btn-secondary" type="button" onclick="esportaCSV()">Esporta CSV</button>
+        </div>
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead><tr><th>Data</th><th>Stato</th><th>Incasso</th><th>Pizze</th><th>Coperti</th><th>Dolci</th><th>Cucina</th></tr></thead>
+            <tbody id="tabellaTbody"></tbody>
+            <tfoot><tr id="tabellaFooter"></tr></tfoot>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -474,6 +512,8 @@ function initApp(){
       sel.appendChild(o);
     }
   });
+
+  presetPeriodo('mese');
 
   caricaGiorno();
 }
@@ -636,6 +676,99 @@ async function caricaAnnuale(){
   document.getElementById('annualeTotali').innerHTML = boxesTotali(totAnno);
   document.getElementById('annualeRisultato').style.display='block';
 }
+
+// ---------- Tabella / report periodo personalizzato ----------
+function presetPeriodo(tipo){
+  const oggi = new Date();
+  let inizio, fine;
+  if(tipo === 'mese'){
+    inizio = new Date(oggi.getFullYear(), oggi.getMonth(), 1);
+    fine = oggi;
+  } else {
+    inizio = new Date(oggi.getFullYear(), 0, 1);
+    fine = oggi;
+  }
+  document.getElementById('tabDataDa').value = inizio.toISOString().slice(0,10);
+  document.getElementById('tabDataA').value = fine.toISOString().slice(0,10);
+}
+
+let ultimaTabella = []; // per esportazione CSV
+
+async function caricaTabella(){
+  const da = document.getElementById('tabDataDa').value;
+  const a = document.getElementById('tabDataA').value;
+  if(!da || !a){ alert('Seleziona entrambe le date.'); return; }
+  if(da > a){ alert('La data iniziale deve precedere quella finale.'); return; }
+
+  const { data: rows, error } = await sb.from('giornate').select('*').gte('data', da).lte('data', a).order('data');
+  if(error){ alert('Errore: '+error.message); return; }
+
+  ultimaTabella = rows;
+  let tot = {incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0};
+  let giorniChiusi=0, giorniFerie=0;
+  const tbody = document.getElementById('tabellaTbody');
+  tbody.innerHTML = '';
+
+  rows.forEach(r=>{
+    const tr = document.createElement('tr');
+    const dataFmt = formattaData(r.data);
+    if(r.stato === 'aperto'){
+      tot.incasso += Number(r.incasso||0);
+      tot.pizze += Number(r.pizze||0);
+      tot.coperti += Number(r.coperti||0);
+      tot.dolci += Number(r.dolci||0);
+      tot.cucina += Number(r.cucina||0);
+      tot.giorniAperti++;
+      tr.innerHTML = `<td>${dataFmt}</td><td>Aperto</td><td>€ ${Number(r.incasso||0).toFixed(2)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
+    } else {
+      if(r.stato==='ferie') giorniFerie++; else giorniChiusi++;
+      tr.classList.add('fila-giorno','chiuso');
+      const lab = r.stato==='ferie' ? 'Ferie' : 'Chiuso';
+      tr.innerHTML = `<td>${dataFmt}</td><td colspan="6">${lab}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('tabellaFooter').innerHTML =
+    `<td>Totale</td><td>${tot.giorniAperti} aperti</td><td>€ ${tot.incasso.toFixed(2)}</td><td>${tot.pizze}</td><td>${tot.coperti}</td><td>${tot.dolci}</td><td>${tot.cucina}</td>`;
+
+  document.getElementById('tabellaTitolo').textContent = `${formattaData(da)} — ${formattaData(a)}`;
+  document.getElementById('tabellaTotali').innerHTML = boxesTotali(tot) +
+    `<div class="box"><span class="val">${giorniChiusi}</span><span class="lab">Giorni chiusi</span></div>` +
+    `<div class="box"><span class="val">${giorniFerie}</span><span class="lab">Giorni ferie</span></div>`;
+  document.getElementById('tabellaRisultato').style.display='block';
+}
+
+function formattaData(iso){
+  const [y,m,d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function esportaCSV(){
+  if(!ultimaTabella.length){ alert('Genera prima la tabella.'); return; }
+  let csv = 'Data;Stato;Incasso;Pizze;Coperti;Dolci;Cucina\n';
+  ultimaTabella.forEach(r=>{
+    csv += [
+      formattaData(r.data),
+      r.stato,
+      r.incasso ?? '',
+      r.pizze ?? '',
+      r.coperti ?? '',
+      r.dolci ?? '',
+      r.cucina ?? ''
+    ].join(';') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const da = document.getElementById('tabDataDa').value;
+  const al = document.getElementById('tabDataA').value;
+  a.download = `deliziosa_${da}_${al}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 </script>
 </body>
 </html>
