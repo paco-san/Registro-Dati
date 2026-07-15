@@ -267,6 +267,8 @@
     margin-bottom:14px;
   }
   .fila-giorno.chiuso{ opacity:.55; }
+  .diff-pos{ color:var(--ok); font-weight:700; }
+  .diff-neg{ color:var(--danger); font-weight:700; }
 </style>
 </head>
 <body>
@@ -294,6 +296,7 @@
     <button class="tab-btn" data-tab="tabella">Tabella</button>
     <button class="tab-btn" data-tab="mensile">Mensile</button>
     <button class="tab-btn" data-tab="annuale">Annuale</button>
+    <button class="tab-btn" data-tab="confronta">Confronta</button>
     <button class="tab-esci" onclick="logout()">Esci</button>
   </nav>
 
@@ -432,6 +435,45 @@
       </div>
     </section>
 
+    <!-- CONFRONTA -->
+    <section id="tab-confronta" style="display:none;">
+      <div class="card">
+        <h2>Confronta due mesi</h2>
+        <div class="grid2">
+          <div>
+            <label for="confMeseA">Mese A</label>
+            <select id="confMeseA"></select>
+          </div>
+          <div>
+            <label for="confAnnoA">Anno A</label>
+            <select id="confAnnoA"></select>
+          </div>
+        </div>
+        <div class="grid2">
+          <div>
+            <label for="confMeseB">Mese B</label>
+            <select id="confMeseB"></select>
+          </div>
+          <div>
+            <label for="confAnnoB">Anno B</label>
+            <select id="confAnnoB"></select>
+          </div>
+        </div>
+        <button class="btn" onclick="caricaConfronto()">Confronta</button>
+      </div>
+
+      <div class="card" id="confrontoRisultato" style="display:none;">
+        <h2 id="confrontoTitolo"></h2>
+        <p class="hint" id="confrontoAvviso" style="display:none;"></p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Indicatore</th><th id="confLabelA">A</th><th id="confLabelB">B</th><th>Diff.</th></tr></thead>
+            <tbody id="confrontoTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
 </div>
 
@@ -529,21 +571,28 @@ function initApp(){
   document.getElementById('data').value = oggi;
 
   const meseSel = document.getElementById('meseSel');
-  MESI.forEach((m,i)=>{
-    const o = document.createElement('option');
-    o.value = i+1; o.textContent = m;
-    meseSel.appendChild(o);
+  [meseSel, document.getElementById('confMeseA'), document.getElementById('confMeseB')].forEach(sel=>{
+    MESI.forEach((m,i)=>{
+      const o = document.createElement('option');
+      o.value = i+1; o.textContent = m;
+      sel.appendChild(o);
+    });
   });
   meseSel.value = new Date().getMonth()+1;
+  document.getElementById('confMeseA').value = new Date().getMonth()+1;
+  document.getElementById('confMeseB').value = new Date().getMonth()+1;
 
   const annoOra = new Date().getFullYear();
-  [document.getElementById('annoMeseSel'), document.getElementById('annoSel')].forEach(sel=>{
+  [document.getElementById('annoMeseSel'), document.getElementById('annoSel'),
+   document.getElementById('confAnnoA'), document.getElementById('confAnnoB')].forEach(sel=>{
     for(let y=annoOra; y>=2014; y--){
       const o = document.createElement('option');
       o.value=y; o.textContent=y;
       sel.appendChild(o);
     }
   });
+  document.getElementById('confAnnoA').value = annoOra;
+  document.getElementById('confAnnoB').value = annoOra-1;
 
   presetPeriodo('mese');
 
@@ -801,6 +850,99 @@ function esportaCSV(){
   URL.revokeObjectURL(url);
 }
 
+// ---------- Confronto tra due mesi (normalizzato sui giorni aperti) ----------
+async function aggregaMese(anno, mese){
+  const inizio = `${anno}-${String(mese).padStart(2,'0')}-01`;
+  const fineDate = new Date(anno, mese, 0).getDate();
+  const fine = `${anno}-${String(mese).padStart(2,'0')}-${String(fineDate).padStart(2,'0')}`;
+
+  const { data: rows, error } = await sb.from('giornate').select('*').gte('data', inizio).lte('data', fine);
+  if(error) throw error;
+
+  const tot = {incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0, giorniChiusi:0, giorniFerie:0};
+  rows.forEach(r=>{
+    if(r.stato === 'aperto'){
+      tot.incasso += Number(r.incasso||0);
+      tot.pizze += Number(r.pizze||0);
+      tot.coperti += Number(r.coperti||0);
+      tot.dolci += Number(r.dolci||0);
+      tot.cucina += Number(r.cucina||0);
+      tot.giorniAperti++;
+    } else if(r.stato === 'ferie'){
+      tot.giorniFerie++;
+    } else {
+      tot.giorniChiusi++;
+    }
+  });
+  return tot;
+}
+
+function mediaGiorno(tot, campo){
+  return tot.giorniAperti ? tot[campo]/tot.giorniAperti : 0;
+}
+
+function formattaDiff(a, b, isEuro){
+  if(b === 0){
+    if(a === 0) return {text:'—', cls:''};
+    return {text:'n/d', cls:''};
+  }
+  const pct = ((a-b)/b)*100;
+  const segno = pct > 0 ? '+' : '';
+  const cls = pct > 0.05 ? 'diff-pos' : (pct < -0.05 ? 'diff-neg' : '');
+  return {text:`${segno}${pct.toFixed(1)}%`, cls};
+}
+
+async function caricaConfronto(){
+  const meseA = parseInt(document.getElementById('confMeseA').value,10);
+  const annoA = parseInt(document.getElementById('confAnnoA').value,10);
+  const meseB = parseInt(document.getElementById('confMeseB').value,10);
+  const annoB = parseInt(document.getElementById('confAnnoB').value,10);
+
+  let totA, totB;
+  try{
+    [totA, totB] = await Promise.all([aggregaMese(annoA, meseA), aggregaMese(annoB, meseB)]);
+  } catch(e){ alert('Errore: '+e.message); return; }
+
+  const labelA = `${MESI[meseA-1]} ${annoA}`;
+  const labelB = `${MESI[meseB-1]} ${annoB}`;
+  document.getElementById('confrontoTitolo').textContent = `${labelA}  vs  ${labelB}`;
+  document.getElementById('confLabelA').textContent = labelA;
+  document.getElementById('confLabelB').textContent = labelB;
+
+  const avviso = document.getElementById('confrontoAvviso');
+  if(totA.giorniAperti !== totB.giorniAperti){
+    avviso.style.display = 'block';
+    avviso.textContent = `Attenzione: ${labelA} ha ${totA.giorniAperti} giorni aperti, ${labelB} ne ha ${totB.giorniAperti} — per un confronto equo guarda le medie per giorno aperto, non solo i totali.`;
+  } else {
+    avviso.style.display = 'none';
+  }
+
+  const righe = [];
+
+  righe.push(['Giorni aperti', totA.giorniAperti, totB.giorniAperti, null]);
+
+  const incassoDiff = formattaDiff(totA.incasso, totB.incasso);
+  righe.push(['Incasso totale', euro(totA.incasso), euro(totB.incasso), incassoDiff]);
+
+  const mediaA = mediaGiorno(totA,'incasso'), mediaB = mediaGiorno(totB,'incasso');
+  righe.push(['Incasso medio / gg aperto', euro(mediaA), euro(mediaB), formattaDiff(mediaA, mediaB)]);
+
+  [['pizze','Pizze medie / gg'], ['coperti','Coperti medie / gg'], ['dolci','Dolci medie / gg'], ['cucina','Cucina media / gg']].forEach(([campo,label])=>{
+    const mA = mediaGiorno(totA, campo), mB = mediaGiorno(totB, campo);
+    righe.push([label, mA.toFixed(1), mB.toFixed(1), formattaDiff(mA, mB)]);
+  });
+
+  const tbody = document.getElementById('confrontoTbody');
+  tbody.innerHTML = '';
+  righe.forEach(([label, valA, valB, diff])=>{
+    const tr = document.createElement('tr');
+    const diffHtml = diff ? `<span class="${diff.cls}">${diff.text}</span>` : '—';
+    tr.innerHTML = `<td style="text-align:left;">${label}</td><td>${valA}</td><td>${valB}</td><td>${diffHtml}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('confrontoRisultato').style.display='block';
+}
 </script>
 </body>
 </html>
