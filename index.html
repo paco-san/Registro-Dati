@@ -296,6 +296,7 @@
     <button class="tab-btn" data-tab="tabella">Tabella</button>
     <button class="tab-btn" data-tab="mensile">Mensile</button>
     <button class="tab-btn" data-tab="annuale">Annuale</button>
+    <button class="tab-btn" data-tab="settimana">Settimana</button>
     <button class="tab-btn" data-tab="confronta">Confronta</button>
     <button class="tab-esci" onclick="logout()">Esci</button>
   </nav>
@@ -435,6 +436,23 @@
       </div>
     </section>
 
+    <!-- SETTIMANA CORRENTE -->
+    <section id="tab-settimana" style="display:none;">
+      <div class="card">
+        <h2>Settimana corrente</h2>
+        <p class="hint" id="settimanaPeriodo" style="margin-top:-4px;"></p>
+        <button class="btn btn-secondary" onclick="caricaSettimana()">Aggiorna</button>
+      </div>
+
+      <div class="card" id="settimanaRisultato" style="display:none;">
+        <div class="totali" id="settimanaTotali"></div>
+        <table>
+          <thead><tr><th>Giorno</th><th>Incasso</th><th>Pizze</th><th>Coperti</th><th>Dolci</th><th>Cucina</th></tr></thead>
+          <tbody id="settimanaTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- CONFRONTA -->
     <section id="tab-confronta" style="display:none;">
       <div class="card">
@@ -537,6 +555,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     document.querySelectorAll('main section').forEach(s=>s.style.display='none');
     document.getElementById('tab-'+btn.dataset.tab).style.display='block';
     btn.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'});
+    if(btn.dataset.tab === 'settimana'){ caricaSettimana(); }
   });
 });
 
@@ -619,8 +638,12 @@ async function caricaGiorno(){
     document.getElementById('note').value = rows.note ?? '';
     mostraMsg('insMsg', 'Giornata già registrata — puoi modificarla.', 'ok');
   } else {
-    setStato('aperto');
+    const giornoSettimana = new Date(data+'T12:00:00').getDay(); // 0 = domenica
+    setStato(giornoSettimana === 0 ? 'chiuso' : 'aperto');
     ['incasso','pizze','coperti','dolci','cucina','note'].forEach(id=>document.getElementById(id).value='');
+    if(giornoSettimana === 0){
+      mostraMsg('insMsg', 'Domenica: preselezionato come chiuso, cambia pure se hai aperto.', 'ok');
+    }
   }
 }
 
@@ -942,6 +965,55 @@ async function caricaConfronto(){
   });
 
   document.getElementById('confrontoRisultato').style.display='block';
+}
+
+// ---------- Settimana corrente (lunedì -> oggi) ----------
+function lunediCorrente(){
+  const oggi = new Date();
+  const giorno = oggi.getDay(); // 0=domenica, 1=lunedì, ... 6=sabato
+  const offset = giorno === 0 ? 6 : giorno - 1; // giorni da sottrarre per arrivare a lunedì
+  const lun = new Date(oggi);
+  lun.setDate(oggi.getDate() - offset);
+  return lun;
+}
+
+async function caricaSettimana(){
+  const lun = lunediCorrente();
+  const oggi = new Date();
+  const inizio = lun.toISOString().slice(0,10);
+  const fine = oggi.toISOString().slice(0,10);
+
+  document.getElementById('settimanaPeriodo').textContent = `${formattaData(inizio)} — ${formattaData(fine)}`;
+
+  const { data: rows, error } = await sb.from('giornate').select('*').gte('data', inizio).lte('data', fine).order('data');
+  if(error){ alert('Errore: '+error.message); return; }
+
+  let tot = {incasso:0, pizze:0, coperti:0, dolci:0, cucina:0, giorniAperti:0};
+  const tbody = document.getElementById('settimanaTbody');
+  tbody.innerHTML = '';
+  const GIORNI_SETT = ['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'];
+
+  rows.forEach(r=>{
+    const tr = document.createElement('tr');
+    const dow = GIORNI_SETT[new Date(r.data+'T12:00:00').getDay()];
+    if(r.stato === 'aperto'){
+      tot.incasso += Number(r.incasso||0);
+      tot.pizze += Number(r.pizze||0);
+      tot.coperti += Number(r.coperti||0);
+      tot.dolci += Number(r.dolci||0);
+      tot.cucina += Number(r.cucina||0);
+      tot.giorniAperti++;
+      tr.innerHTML = `<td>${dow}</td><td>${euro(r.incasso)}</td><td>${r.pizze??''}</td><td>${r.coperti??''}</td><td>${r.dolci??''}</td><td>${r.cucina??''}</td>`;
+    } else {
+      tr.classList.add('fila-giorno','chiuso');
+      const lab = r.stato==='ferie' ? 'Ferie' : 'Chiuso';
+      tr.innerHTML = `<td>${dow}</td><td colspan="5">${lab}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('settimanaTotali').innerHTML = boxesTotali(tot);
+  document.getElementById('settimanaRisultato').style.display='block';
 }
 </script>
 </body>
